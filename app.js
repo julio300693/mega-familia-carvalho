@@ -84,6 +84,25 @@ function telaSenha() {
     </form></div>`;
 }
 
+const faixa = (q) => (q > 70 ? ['ok', 'quente'] : q > 30 ? ['alerta', 'morno'] : ['fria', 'frio']);
+
+function nota(jogo) {
+  const q = quentura(jogo);
+  return `<button type="button" class="etiqueta nota ${faixa(q)[0]}" data-nota="${jogo.join(',')}" aria-label="Nota de quentura ${q}%, jogo ${faixa(q)[1]}. Entenda">${q}%<span aria-hidden="true">i</span></button>`;
+}
+
+function explicar(jogo) {
+  const q = quentura(jogo);
+  $('#visor-conteudo').innerHTML = `<div class="cartao">
+    <h2>Quentura deste jogo: ${q}% (${faixa(q)[1]})</h2>
+    ${bolas(jogo)}
+    <p>Mede quanto estes 6 números saíram nos últimos 550 sorteios (31/12/2022 a 15/12/2026):</p>
+    <p class="suave">${jogo.map((n) => `${num(n)} saiu ${saiu(n)} vezes`).join(', ')}.</p>
+    <p class="suave">Até 30% é frio (vermelho), de 31% a 70% é morno (amarelo), de 71% para cima é quente (verde).</p>
+    <p class="aviso info">Não é a chance de ganhar. Todo jogo de 6 números, verde ou vermelho, tem a mesma chance na Sena: 1 em 50.063.860.</p></div>`;
+  $('#visor').showModal();
+}
+
 function abaJogos() {
   const distintos = new Set(D.jogos.map((j) => j.numeros.join())).size;
   const daMinha = D.jogos.filter((j) => familiaDe(j) === D.eu.familia_id).length;
@@ -102,7 +121,7 @@ function abaJogos() {
     return `<section class="linha"><h2>${esc(f.nome)}, ${jogos.length} de 15</h2>
         <span class="etiqueta ${f.pago ? 'ok' : 'alerta'}">${f.pago ? 'Pix recebido' : 'Pix pendente'}</span></section>
       ${mostrar.map((j) => `<article class="item">
-        <div class="linha"><strong>${esc(pessoa(j.pessoa_id).nome)}</strong>${etiqueta(j)}</div>
+        <div class="linha"><strong>${esc(pessoa(j.pessoa_id).nome)}</strong>${etiqueta(j)}${nota(j.numeros)}</div>
         ${bolas(j.numeros)}
         ${(D.eu.admin || j.pessoa_id === D.eu.id) && parentes.length > 1 ? `<select data-jogo="${j.id}" aria-label="Passar este jogo para outra pessoa">
           <option value="">Passar para outra pessoa</option>
@@ -177,6 +196,7 @@ function resumo() {
   const aviso = avisoDoJogo();
   return `<p class="suave">${marcados.size} de 6 marcados</p>
     ${marcados.size ? bolas(escolhidos()) : ''}
+    ${marcados.size === 6 ? `<div class="linha"><span class="suave">Quentura deste jogo</span>${nota(escolhidos())}</div>` : ''}
     ${aviso ? `<p class="aviso">${esc(aviso)}</p>` : ''}
     <button type="button" class="botao" data-acao="lancar" ${marcados.size === 6 ? '' : 'disabled'}>Lançar este jogo</button>
     ${marcados.size ? '<button type="button" class="botao secundario" data-acao="limpar">Limpar</button>' : ''}`;
@@ -320,6 +340,7 @@ document.addEventListener('click', async (ev) => {
   const { acao, id, filtro: novoFiltro, modo: novoModo } = b.dataset;
   if (novoFiltro) { filtro = novoFiltro; desenhar(); }
   if (novoModo) { modo = novoModo; desenhar(); }
+  if (b.dataset.nota) explicar(b.dataset.nota.split(',').map(Number));
   if (acao === 'sair') sair();
   if (acao === 'fechar') $('#visor').close();
   if (acao === 'ver') await verComprovante(+id, b);

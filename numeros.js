@@ -45,6 +45,18 @@ function parecido(jogo, lista) {
   return achado;
 }
 
+// Quantas vezes cada número (01 a 60) saiu nos 550 sorteios de 31/12/2022 a 15/12/2026.
+const FREQ = [54,50,47,56,56,63,51,44,60,73,64,40,59,68,52,58,64,47,56,52,44,53,51,50,62,39,68,54,42,60,48,63,57,58,61,55,58,62,56,53,44,51,66,59,51,68,53,55,50,55,49,54,58,53,47,56,53,57,54,59];
+const saiu = (n) => FREQ[n - 1];
+
+// Nota de "quentura": 0 = os 6 que menos saíram, 100 = os 6 que mais saíram. NÃO é chance de sair.
+function quentura(jogo) {
+  const ordem = [...FREQ].sort((a, b) => a - b);
+  const soma = (l) => l.reduce((s, v) => s + v, 0);
+  const min = soma(ordem.slice(0, 6));
+  return Math.round((100 * (soma(jogo.map(saiu)) - min)) / (soma(ordem.slice(-6)) - min));
+}
+
 // Lê um jogo por linha. Aceita "01 05 12...", "1-5-12..." e prefixos como "Jogo 3:" ou "3)".
 function lerJogos(texto) {
   return texto.split('\n').map((l) => l.trim()).filter(Boolean).map((linha, i) => {
@@ -55,4 +67,4 @@ function lerJogos(texto) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = { SORTEIOS, vezes, gerar, popular, lerJogos, parecido };
+if (typeof module !== 'undefined') module.exports = { SORTEIOS, vezes, gerar, popular, lerJogos, parecido, quentura, saiu };
