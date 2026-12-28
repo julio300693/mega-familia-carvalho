@@ -14,6 +14,7 @@ const ABAS = [
 let login = JSON.parse(sessionStorage.getItem('mega') || localStorage.getItem('mega') || 'null');
 let D = null; // estado vindo do banco
 let filtro = 'todos';
+let abertas; // famílias expandidas na lista; começa só com a de quem entrou
 let modo = 'espalhado';
 const marcados = new Set();
 
@@ -113,13 +114,14 @@ function abaJogos() {
     return `<span class="etiqueta alerta">${p.iguais === 6 ? `Repetido com ${dono}` : `${p.iguais} iguais a um de ${dono}`}</span>`;
   };
   const visivel = (j) => filtro === 'todos' || (filtro === 'familia' ? familiaDe(j) === D.eu.familia_id : j.pessoa_id === D.eu.id);
+  abertas ??= new Set([D.eu.familia_id]);
   const lista = D.familias.map((f) => {
     const jogos = D.jogos.filter((j) => familiaDe(j) === f.id);
     const mostrar = jogos.filter(visivel);
     if (filtro !== 'todos' && f.id !== D.eu.familia_id) return '';
     const parentes = D.pessoas.filter((p) => p.familia_id === f.id);
-    return `<section class="linha"><h2>${esc(f.nome)}, ${jogos.length} de 15</h2>
-        <span class="etiqueta ${f.pago ? 'ok' : 'alerta'}">${f.pago ? 'Pix recebido' : 'Pix pendente'}</span></section>
+    return `<details class="familia" data-familia="${f.id}" ${abertas.has(f.id) ? 'open' : ''}><summary><h2>${esc(f.nome)}, ${jogos.length} de 15</h2>
+        <span class="etiqueta ${f.pago ? 'ok' : 'alerta'}">${f.pago ? 'Pix recebido' : 'Pix pendente'}</span></summary>
       ${mostrar.map((j) => `<article class="item">
         <div class="linha"><strong>${esc(pessoa(j.pessoa_id).nome)}</strong>${etiqueta(j)}${nota(j.numeros)}</div>
         ${bolas(j.numeros)}
@@ -127,7 +129,7 @@ function abaJogos() {
           <option value="">Passar para outra pessoa</option>
           ${parentes.filter((p) => p.id !== j.pessoa_id).map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select>` : ''}
         ${D.eu.admin ? `<div class="linha"><span></span><button type="button" class="perigo" data-acao="del_jogo" data-id="${j.id}">Apagar jogo</button></div>` : ''}
-      </article>`).join('') || '<p class="suave">Nenhum jogo aqui ainda.</p>'}`;
+      </article>`).join('') || '<p class="suave">Nenhum jogo aqui ainda.</p>'}</details>`;
   }).join('');
 
   return `<div class="cartao hero">
@@ -292,6 +294,7 @@ function sair() {
   login = D = null;
   marcados.clear();
   filtro = 'todos';
+  abertas = undefined;
   telaEntrada();
 }
 
@@ -323,6 +326,12 @@ document.addEventListener('submit', async (ev) => {
     else { recado(e.message, true); botao.disabled = false; }
   }
 });
+
+// "toggle" não sobe na árvore, por isso o true (captura).
+document.addEventListener('toggle', (ev) => {
+  const id = +ev.target.dataset.familia;
+  if (id) abertas?.[ev.target.open ? 'add' : 'delete'](id);
+}, true);
 
 document.addEventListener('change', async (ev) => {
   const el = ev.target;

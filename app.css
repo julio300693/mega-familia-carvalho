@@ -97,3 +97,11 @@ dialog iframe { height: 65dvh; border: 0; }
   main, .entrada { animation: surgir .35s ease-out; }
 }
 @keyframes surgir { from { opacity: 0; transform: translateY(8px); } }
+
+/* Família recolhível, com a setinha à direita */
+.familia summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; cursor: pointer; list-style: none; }
+.familia summary::-webkit-details-marker { display: none; }
+.familia summary h2 { flex: 1; min-width: 0; }
+.familia summary::after { content: ''; width: .5rem; height: .5rem; margin: 0 .25rem; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.familia[open] summary::after { transform: rotate(225deg); }
+.familia > * + * { margin-top: .75rem; }
