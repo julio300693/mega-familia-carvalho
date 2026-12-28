@@ -35,6 +35,16 @@ function gerar(modo, jogosDaFamilia = []) {
   return jogo;
 }
 
+// Jogo mais parecido da lista: 6 em comum é repetido, 4 ou 5 é muito parecido. Menos que isso, nada.
+function parecido(jogo, lista) {
+  let achado = null;
+  for (const j of lista) {
+    const iguais = j.numeros.filter((n) => jogo.includes(n)).length;
+    if (iguais >= 4 && iguais > (achado?.iguais || 0)) achado = { jogo: j, iguais };
+  }
+  return achado;
+}
+
 // Lê um jogo por linha. Aceita "01 05 12...", "1-5-12..." e prefixos como "Jogo 3:" ou "3)".
 function lerJogos(texto) {
   return texto.split('\n').map((l) => l.trim()).filter(Boolean).map((linha, i) => {
@@ -45,4 +55,4 @@ function lerJogos(texto) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = { SORTEIOS, vezes, gerar, popular, lerJogos };
+if (typeof module !== 'undefined') module.exports = { SORTEIOS, vezes, gerar, popular, lerJogos, parecido };

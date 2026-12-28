@@ -15,7 +15,7 @@ let login = JSON.parse(sessionStorage.getItem('mega') || localStorage.getItem('m
 let D = null; // estado vindo do banco
 let filtro = 'todos';
 let modo = 'espalhado';
-let sugestao = null;
+const marcados = new Set();
 
 async function rpc(fn, args) {
   const r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, {
@@ -86,7 +86,13 @@ function telaSenha() {
 
 function abaJogos() {
   const distintos = new Set(D.jogos.map((j) => j.numeros.join())).size;
-  const repetido = (j) => D.jogos.filter((o) => o.numeros.join() === j.numeros.join()).length > 1;
+  const daMinha = D.jogos.filter((j) => familiaDe(j) === D.eu.familia_id).length;
+  const etiqueta = (j) => {
+    const p = parecido(j.numeros, D.jogos.filter((o) => o.id !== j.id));
+    if (!p) return '';
+    const dono = esc(pessoa(p.jogo.pessoa_id).nome);
+    return `<span class="etiqueta alerta">${p.iguais === 6 ? `Repetido com ${dono}` : `${p.iguais} iguais a um de ${dono}`}</span>`;
+  };
   const visivel = (j) => filtro === 'todos' || (filtro === 'familia' ? familiaDe(j) === D.eu.familia_id : j.pessoa_id === D.eu.id);
   const lista = D.familias.map((f) => {
     const jogos = D.jogos.filter((j) => familiaDe(j) === f.id);
@@ -96,7 +102,7 @@ function abaJogos() {
     return `<section class="linha"><h2>${esc(f.nome)}, ${jogos.length} de 15</h2>
         <span class="etiqueta ${f.pago ? 'ok' : 'alerta'}">${f.pago ? 'Pix recebido' : 'Pix pendente'}</span></section>
       ${mostrar.map((j) => `<article class="item">
-        <div class="linha"><strong>${esc(pessoa(j.pessoa_id).nome)}</strong>${repetido(j) ? '<span class="etiqueta alerta">Jogo repetido</span>' : ''}</div>
+        <div class="linha"><strong>${esc(pessoa(j.pessoa_id).nome)}</strong>${etiqueta(j)}</div>
         ${bolas(j.numeros)}
         ${(D.eu.admin || j.pessoa_id === D.eu.id) && parentes.length > 1 ? `<select data-jogo="${j.id}" aria-label="Passar este jogo para outra pessoa">
           <option value="">Passar para outra pessoa</option>
@@ -113,6 +119,11 @@ function abaJogos() {
         const q = D.jogos.filter((j) => familiaDe(j) === f.id).length;
         return `<div class="barra"><span>${esc(f.nome.replace('Família ', ''))}</span><progress max="15" value="${q}" aria-label="${esc(f.nome)}"></progress><span>${q}/15</span></div>`;
       }).join('')}
+    </div>
+    <div class="cartao">
+      <h2>${daMinha < 15 ? 'Lance os seus jogos' : 'Sua família já completou'}</h2>
+      <p>${daMinha < 15 ? `Sua família tem ${daMinha} de 15. ${15 - daMinha === 1 ? 'Falta 1' : `Faltam ${15 - daMinha}`}.` : 'Os 15 jogos já estão lançados.'}</p>
+      ${daMinha < 15 ? '<a class="botao" href="#numeros">Marcar um jogo</a>' : ''}
     </div>
     ${segmentado('filtro', filtro, [['todos', 'Todos'], ['familia', 'Minha família'], ['meus', 'Meus']])}
     ${lista}`;
@@ -135,16 +146,46 @@ function abaComprovantes() {
 
 function abaNumeros() {
   const quentes = Object.entries(vezes(SORTEIOS)).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  return `${segmentado('modo', modo, [['espalhado', 'Espalhado'], ['quentes', 'Quentes']])}
+  return `<div class="cartao">
+      <h2>Marque 6 números</h2>
+      <div class="volante">${Array.from({ length: 60 }, (_, i) =>
+        `<button type="button" data-n="${i + 1}" aria-pressed="${marcados.has(i + 1)}">${num(i + 1)}</button>`).join('')}</div>
+      <div id="resumo" role="status">${resumo()}</div>
+    </div>
     <div class="cartao">
+      <h2>Ou deixe o site escolher</h2>
+      ${segmentado('modo', modo, [['espalhado', 'Espalhado'], ['quentes', 'Quentes']])}
       <p class="suave">${modo === 'quentes'
         ? `Puxa mais os que saíram nos últimos 25 sorteios. Os campeões: ${quentes.map(([n, q]) => `${num(n)} (${q}x)`).join(', ')}.`
         : 'Evita datas, sequências e finais iguais, que muita gente marca, e usa números que sua família ainda usou pouco.'}</p>
-      ${sugestao ? bolas(sugestao) : ''}
-      <button type="button" class="botao" data-acao="gerar">${sugestao ? 'Gerar outro' : 'Gerar meus números'}</button>
-      ${sugestao ? '<button type="button" class="botao secundario" data-acao="copiar">Copiar para mandar ao Julio</button>' : ''}
+      <button type="button" class="botao secundario" data-acao="gerar">Escolher 6 para mim</button>
     </div>
     <p class="suave">É sorte: nenhum método faz um número sair mais. Todo jogo de 6 números tem a mesma chance.</p>`;
+}
+
+const escolhidos = () => [...marcados].sort((a, b) => a - b);
+
+function avisoDoJogo() {
+  const p = marcados.size === 6 && parecido(escolhidos(), D.jogos);
+  if (!p) return '';
+  const dono = pessoa(p.jogo.pessoa_id).nome;
+  return p.iguais === 6 ? `Esse jogo já existe: está com ${dono}.`
+    : `Muito parecido: ${p.iguais} números iguais a um jogo de ${dono} (${p.jogo.numeros.map(num).join(' ')}).`;
+}
+
+function resumo() {
+  const aviso = avisoDoJogo();
+  return `<p class="suave">${marcados.size} de 6 marcados</p>
+    ${marcados.size ? bolas(escolhidos()) : ''}
+    ${aviso ? `<p class="aviso">${esc(aviso)}</p>` : ''}
+    <button type="button" class="botao" data-acao="lancar" ${marcados.size === 6 ? '' : 'disabled'}>Lançar este jogo</button>
+    ${marcados.size ? '<button type="button" class="botao secundario" data-acao="limpar">Limpar</button>' : ''}`;
+}
+
+// Atualiza só o volante, sem redesenhar a tela (não perde a rolagem nem o foco).
+function atualizarVolante() {
+  document.querySelectorAll('.volante button').forEach((b) => b.setAttribute('aria-pressed', marcados.has(+b.dataset.n)));
+  $('#resumo').innerHTML = resumo();
 }
 
 function abaAdmin() {
@@ -228,7 +269,8 @@ async function entrar(nome, senha) {
 function sair() {
   sessionStorage.removeItem('mega');
   localStorage.removeItem('mega');
-  login = D = sugestao = null;
+  login = D = null;
+  marcados.clear();
   filtro = 'todos';
   telaEntrada();
 }
@@ -277,7 +319,7 @@ document.addEventListener('click', async (ev) => {
   if (!b) return;
   const { acao, id, filtro: novoFiltro, modo: novoModo } = b.dataset;
   if (novoFiltro) { filtro = novoFiltro; desenhar(); }
-  if (novoModo) { modo = novoModo; sugestao = null; desenhar(); }
+  if (novoModo) { modo = novoModo; desenhar(); }
   if (acao === 'sair') sair();
   if (acao === 'fechar') $('#visor').close();
   if (acao === 'ver') await verComprovante(+id, b);
@@ -288,13 +330,29 @@ document.addEventListener('click', async (ev) => {
     localStorage.setItem('mega.tema', tema);
     desenhar();
   }
-  if (acao === 'gerar') {
-    sugestao = gerar(modo, D.jogos.filter((j) => familiaDe(j) === D.eu.familia_id).map((j) => j.numeros));
-    desenhar();
+  if (b.dataset.n) {
+    const n = +b.dataset.n;
+    if (marcados.has(n)) marcados.delete(n);
+    else if (marcados.size < 6) marcados.add(n);
+    else recado('Já são 6 números. Desmarque um para trocar.');
+    atualizarVolante();
   }
-  if (acao === 'copiar') {
-    const texto = `${D.eu.nome}: ${sugestao.map(num).join(' ')}`;
-    navigator.clipboard.writeText(texto).then(() => recado('Copiado. Cole no WhatsApp.'), () => recado(texto));
+  if (acao === 'limpar') { marcados.clear(); atualizarVolante(); }
+  if (acao === 'gerar') {
+    marcados.clear();
+    gerar(modo, D.jogos.filter((j) => familiaDe(j) === D.eu.familia_id).map((j) => j.numeros)).forEach((n) => marcados.add(n));
+    atualizarVolante();
+    $('#resumo').scrollIntoView({ block: 'nearest' });
+  }
+  if (acao === 'lancar') {
+    const numeros = escolhidos();
+    const aviso = avisoDoJogo();
+    if (!confirm(`${aviso ? `${aviso}\n\n` : ''}Lançar o jogo ${numeros.map(num).join(' ')} no seu nome?`)) return;
+    marcados.clear();
+    if (!await fazer('lancar_jogo', { p_numeros: numeros }, 'Jogo lançado', b)) {
+      numeros.forEach((n) => marcados.add(n));
+      atualizarVolante();
+    }
   }
 });
 
