@@ -73,6 +73,17 @@ function telaEntrada(erro = '') {
     </form></div>`;
 }
 
+function telaSenha() {
+  $('#app').innerHTML = `<div class="entrada">
+    <div class="cartao hero"><h1>Crie a sua senha</h1><p class="suave">A que você usou é provisória.</p></div>
+    <form class="cartao" id="trocar">
+      <label>Senha nova (8 caracteres ou mais)<input name="nova" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Repita a senha nova<input name="repetida" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="botao">Salvar senha</button>
+      <button type="button" class="botao secundario" data-acao="sair">Sair</button>
+    </form></div>`;
+}
+
 function abaJogos() {
   const distintos = new Set(D.jogos.map((j) => j.numeros.join())).size;
   const repetido = (j) => D.jogos.filter((o) => o.numeros.join() === j.numeros.join()).length > 1;
@@ -155,6 +166,7 @@ function abaAdmin() {
 }
 
 function desenhar() {
+  if (D.eu.trocar_senha) return telaSenha();
   const abas = ABAS.filter(([a]) => a !== 'admin' || D.eu.admin);
   const aba = abas.find(([a]) => `#${a}` === location.hash)?.[0] || 'jogos';
   const corpo = { jogos: abaJogos, comprovantes: abaComprovantes, numeros: abaNumeros, admin: abaAdmin }[aba]();
@@ -229,6 +241,13 @@ document.addEventListener('submit', async (ev) => {
   botao.disabled = true;
   try {
     if (form.id === 'entrar') await entrar(f.nome.trim(), f.senha.trim());
+    if (form.id === 'trocar') {
+      const nova = f.nova.trim();
+      if (nova !== f.repetida.trim()) throw new Error('As duas senhas não são iguais');
+      await rpc('trocar_senha', { p_nova: nova });
+      await entrar(login.nome, nova);
+      recado('Senha trocada');
+    }
     if (form.id === 'add_jogos') {
       const jogos = lerJogos(f.jogos);
       await admin('add_jogos', { pessoa_id: +f.pessoa_id, jogos }, `${jogos.length} jogo(s) salvo(s)`, botao);
@@ -282,7 +301,7 @@ document.addEventListener('click', async (ev) => {
 addEventListener('hashchange', () => { if (D) { desenhar(); scrollTo(0, 0); } });
 // Voltou para o app: busca o que mudou, sem atrapalhar quem está digitando.
 addEventListener('visibilitychange', () => {
-  if (D && !document.hidden && !document.activeElement?.matches('input, textarea, select')) carregar().then(() => D && location.hash !== '#admin' && location.hash !== '#comprovantes' && desenhar()).catch(() => {});
+  if (D && !D.eu.trocar_senha && !document.hidden && !document.activeElement?.matches('input, textarea, select')) carregar().then(() => D && location.hash !== '#admin' && location.hash !== '#comprovantes' && desenhar()).catch(() => {});
 });
 
 document.documentElement.dataset.tema = localStorage.getItem('mega.tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro');
