@@ -197,7 +197,7 @@ function cartaoAcessos() {
   const nunca = D.acessos.filter((p) => !p.acessos);
   return `<div class="cartao"><h2>Quem mais acessou</h2>${entraram.map((p) =>
       `<div class="linha"><strong>${esc(p.nome)}</strong><span class="suave">${p.acessos}x, último em ${quando(p.ultimo)}</span></div>`).join('') || '<p class="suave">Ninguém ainda.</p>'}
-      <p class="suave">Contagem desde 29/12. Voltar em menos de 30 minutos conta como a mesma visita.</p></div>
+      <p class="suave">Contagem desde 28/12 (antes de 29/12 à tarde, estimada pelos registros). Voltar em menos de 30 minutos conta como a mesma visita.</p></div>
     <div class="cartao"><h2>Nunca acessaram (${nunca.length})</h2><p>${nunca.map((p) => esc(p.nome)).join(', ') || 'Todos já acessaram.'}</p></div>`;
 }
 
