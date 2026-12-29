@@ -67,4 +67,10 @@ function lerJogos(texto) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = { SORTEIOS, vezes, gerar, popular, lerJogos, parecido, quentura, saiu };
+// Ordena os jogos por quantos números bateram com o sorteio.
+function conferir(jogos, sorteados) {
+  return jogos.map((j) => ({ ...j, acertos: j.numeros.filter((x) => sorteados.includes(x)).length }))
+    .sort((a, b) => b.acertos - a.acertos || a.id - b.id);
+}
+
+if (typeof module !== 'undefined') module.exports = { conferir, SORTEIOS, vezes, gerar, popular, lerJogos, parecido, quentura, saiu };
