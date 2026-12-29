@@ -30,7 +30,10 @@ async function rpc(fn, args) {
 
 const carregar = async () => {
   const estado = await rpc('estado');
-  if (!estado.eu.trocar_senha) estado.sorteio = await rpc('ver_sorteio');
+  if (!estado.eu.trocar_senha) {
+    estado.sorteio = await rpc('ver_sorteio');
+    estado.acessos = await rpc('acesso').catch(() => null); // contar acesso nunca impede de entrar
+  }
   D = estado;
 };
 const pessoa = (id) => D.pessoas.find((p) => p.id === id);
@@ -163,7 +166,8 @@ function abaComprovantes() {
 function abaResultado() {
   const s = D.sorteio;
   const form = D.eu.admin ? `<form class="cartao" id="resultado"><h2>${s ? 'Corrigir' : 'Lançar'} o resultado</h2>
-      <label>Os 6 números sorteados<input name="numeros" placeholder="04 11 23 35 48 59" autocomplete="off" required></label>
+      <fieldset class="entradas"><legend>Um número sorteado em cada bolinha</legend>${[0, 1, 2, 3, 4, 5].map((i) =>
+        `<input name="n${i}" value="${s ? num(s[i]) : ''}" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" autocomplete="off" aria-label="Número ${i + 1}" required>`).join('')}</fieldset>
       <button class="botao">Conferir os jogos</button>
       ${s ? '<button type="button" class="perigo" data-acao="limpar_sorteio">Apagar resultado</button>' : ''}</form>` : '';
   if (!s) return `<div class="cartao hero"><h2>Sorteio em 01/01</h2><p class="suave">Quando o Julio lançar os números sorteados, a conferência de todos os jogos aparece aqui.</p></div>${form}`;
@@ -185,10 +189,20 @@ function abaResultado() {
     ${form}`;
 }
 
+const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+function cartaoAcessos() {
+  if (!D.acessos) return '';
+  const entraram = D.acessos.filter((p) => p.acessos);
+  const nunca = D.acessos.filter((p) => !p.acessos);
+  return `<div class="cartao"><h2>Quem mais acessou</h2>${entraram.map((p) =>
+      `<div class="linha"><strong>${esc(p.nome)}</strong><span class="suave">${p.acessos}x, último em ${quando(p.ultimo)}</span></div>`).join('') || '<p class="suave">Ninguém ainda.</p>'}
+      <p class="suave">Contagem desde 29/12. Voltar em menos de 30 minutos conta como a mesma visita.</p></div>
+    <div class="cartao"><h2>Nunca acessaram (${nunca.length})</h2><p>${nunca.map((p) => esc(p.nome)).join(', ') || 'Todos já acessaram.'}</p></div>`;
+}
+
 function abaAdmin() {
-  const opcoes = D.familias.map((f) => `<optgroup label="${esc(f.nome)}">${D.pessoas.filter((p) => p.familia_id === f.id)
-    .map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</optgroup>`).join('');
-  return `    <div class="cartao"><h2>Pix recebido (R$ 90)</h2>${D.familias.map((f) =>
+  return `${cartaoAcessos()}<div class="cartao"><h2>Pix recebido (R$ 90)</h2>${D.familias.map((f) =>
       `<label class="marcar">${esc(f.nome)}<input type="checkbox" data-pago="${f.id}" ${f.pago ? 'checked' : ''}></label>`).join('')}</div>
     <form class="cartao" id="add_pessoa"><h2>Novo usuário</h2>
       <label>Nome<input name="nome" required></label>
@@ -283,7 +297,7 @@ document.addEventListener('submit', async (ev) => {
       await entrar(login.nome, nova);
       recado('Senha trocada');
     }
-    if (form.id === 'resultado') await fazer('lancar_sorteio', { p_numeros: lerJogos(f.numeros)[0] }, 'Jogos conferidos', botao);
+    if (form.id === 'resultado') await fazer('lancar_sorteio', { p_numeros: lerJogos([0, 1, 2, 3, 4, 5].map((i) => f[`n${i}`]).join(' '))[0] }, 'Jogos conferidos', botao);
     if (form.id === 'add_pessoa') await admin('add_pessoa', { nome: f.nome, familia_id: +f.familia_id }, 'Usuário criado', botao);
     if (form.id === 'comprovante') {
       await admin('add_comprovante', { titulo: f.titulo, arquivo: await paraDataURL(f.arquivo) }, 'Comprovante enviado', botao);
@@ -293,6 +307,15 @@ document.addEventListener('submit', async (ev) => {
     else { recado(e.message, true); botao.disabled = false; }
   }
 });
+
+// Bolinhas do resultado: com 2 dígitos, pula para a próxima.
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  if (el.closest('.entradas') && el.value.length === 2) el.nextElementSibling?.focus();
+});
+
+// Ao tocar numa bolinha já preenchida, o que digitar substitui o número.
+document.addEventListener('focusin', (ev) => { if (ev.target.closest('.entradas')) ev.target.select(); });
 
 // "toggle" não sobe na árvore, por isso o true (captura).
 document.addEventListener('toggle', (ev) => {
